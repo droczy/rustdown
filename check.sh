@@ -1,40 +1,30 @@
 #!/usr/bin/env bash
-# Run every check of the rustdown repo. The pre-commit hook runs this script.
-# Stops at the first failing check. Changes nothing.
-#
-# Usage: ./check.sh [-h|--help]
 set -euo pipefail
 
-REPO="$(cd "$(dirname "$0")" && pwd)"
-cd "$REPO"
-
-if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
-  sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'
-  exit 0
+if [ $# -ne 0 ]; then
+  printf 'usage: ./check.sh\n' >&2
+  exit 2
 fi
+
+cd "$(dirname "$0")"
 
 say() { printf '%s\n' "$*"; }
 
-BASH_SCRIPTS="check.sh hooks/commit-msg hooks/pre-commit"
+scripts=(check.sh hooks/commit-msg hooks/pre-commit)
 
 say "check: bash syntax"
-for f in $BASH_SCRIPTS; do
-  bash -n "$f"
+for script in "${scripts[@]}"; do
+  bash -n "$script"
 done
 
 say "check: shellcheck"
-# shellcheck disable=SC2086 # deliberate word list
-shellcheck $BASH_SCRIPTS
+shellcheck "${scripts[@]}"
 
 say "check: shfmt"
-# shellcheck disable=SC2086
-shfmt -d -i 2 -ci $BASH_SCRIPTS
+shfmt -d -i 2 -ci "${scripts[@]}"
 
 say "check: line budgets"
-# Claude Code loads both files into every session, and the repo owner reads
-# every change to them, so each line has to earn its place. A file that does
-# not exist yet passes.
-budget() {
+enforce_line_budget() {
   local file="$1" max="$2" lines
   [ -f "$file" ] || return 0
   lines="$(($(wc -l <"$file")))"
@@ -44,12 +34,10 @@ budget() {
     exit 1
   fi
 }
-budget SPEC.md 60
-budget CLAUDE.md 30
+enforce_line_budget SPEC.md 60
+enforce_line_budget CLAUDE.md 30
 
 say "check: gitleaks"
-# Silent unless it finds something. Then it names the file and the line and
-# keeps the secret itself out of the output.
 gitleaks dir --no-banner --redact --verbose --log-level warn .
 
 say "all checks passed"

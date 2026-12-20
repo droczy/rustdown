@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Reject commit messages that do not follow Conventional Commits.
-# Header: type(scope): description, lower case, at most 72 characters,
-# no trailing period. Runs in a clone once its core.hooksPath is set to hooks,
-# see README.
 set -euo pipefail
 
 msg_file="$1"

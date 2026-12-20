@@ -32,7 +32,7 @@ Two git hooks run in a clone once it has activated them:
 git config --local core.hooksPath hooks
 ```
 
-- `pre-commit` scans the staged changes for secrets and runs `./check.sh`.
+- `pre-commit` scans the staged changes for secrets and runs `./check.sh`, which looks at the working tree and not only at the staged changes.
 - `commit-msg` rejects a message whose header is not a Conventional Commits header: `type(scope): description`, lower case, at most 72 characters.
 
 Nothing runs on GitHub yet, so a commit from a clone without the hooks is not checked. Every other rule in the table above is one that no check enforces.
