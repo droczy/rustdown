@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Before every commit: scan the staged changes for secrets, then run every
+# check of the repo. Runs in a clone once its core.hooksPath is set to hooks,
+# see README.
+set -euo pipefail
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  printf 'pre-commit: gitleaks is missing; see README, Checks\n' >&2
+  exit 1
+fi
+
+# Silent unless it finds something. Then it names the file and the line and
+# keeps the secret itself out of the output.
+gitleaks git --pre-commit --staged --no-banner --redact --verbose --log-level warn
+
+# check.sh looks at the working tree, not only at the staged changes. Its
+# output is shown only when a check fails. Git runs a hook in the root of the
+# working tree.
+if ! log="$(./check.sh 2>&1)"; then
+  printf '%s\n' "$log" >&2
+  printf 'pre-commit: check.sh failed\n' >&2
+  exit 1
+fi

@@ -8,7 +8,7 @@ Deliberately little: what can be looked up in the code, in `git log` or on GitHu
 
 | What | Where |
 |---|---|
-| What the product is meant to be, where no code says it: purpose, non-goals and principles with their reasons | `SPEC.md`, within a line budget. Every change to it is a pull request of its own, which the repo owner approves by merging it. |
+| What the product is meant to be, where no code says it: purpose, non-goals and principles with their reasons | `SPEC.md`, at most 60 lines. Every change to it is a pull request of its own, which the repo owner approves by merging it. |
 | Commands and gotchas of this project that cannot be looked up | `CLAUDE.md`, which Claude Code loads at the start of every session and which loads `SPEC.md`. At most 30 lines. |
 | What this repo is, how to build and check it, what is documented where, the rules and what enforces them | `README.md` |
 | The intended behaviour of a feature | Its tests |
@@ -18,4 +18,21 @@ Deliberately little: what can be looked up in the code, in `git log` or on GitHu
 | What changed for users | Release notes, generated from the commit messages |
 | Architecture, current state, roadmap, plans | Nowhere; looked up in the code, `git log` and `gh` |
 
-No hook or check enforces any of this yet.
+## Checks
+
+`./check.sh` runs every check and stops at the first one that fails:
+
+- the shell scripts: syntax, `shellcheck` and `shfmt`
+- the line budgets of `SPEC.md` and `CLAUDE.md`
+- a scan of the working tree for secrets with `gitleaks`
+
+Two git hooks run in a clone once it has activated them:
+
+```sh
+git config --local core.hooksPath hooks
+```
+
+- `pre-commit` scans the staged changes for secrets and runs `./check.sh`.
+- `commit-msg` rejects a message whose header is not a Conventional Commits header: `type(scope): description`, lower case, at most 72 characters.
+
+Nothing runs on GitHub yet, so a commit from a clone without the hooks is not checked. Every other rule in the table above is one that no check enforces.
