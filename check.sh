@@ -10,7 +10,7 @@ cd "$(dirname "$0")"
 
 say() { printf '%s\n' "$*"; }
 
-scripts=(check.sh hooks/commit-msg hooks/pre-commit)
+scripts=(check.sh hooks/commit-msg hooks/pre-commit ci/install-tools.sh ci/commit-headers.sh)
 
 say "check: bash syntax"
 for script in "${scripts[@]}"; do
