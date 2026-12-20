@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+gitleaks git --pre-commit --staged --no-banner --redact --verbose --log-level warn
+
+if ! log="$(./check.sh 2>&1)"; then
+  printf '%s\n' "$log" >&2
+  printf 'pre-commit: check.sh failed\n' >&2
+  exit 1
+fi
