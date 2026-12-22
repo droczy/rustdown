@@ -12,7 +12,7 @@ Deliberately little: what can be looked up in the code, in `git log` or on GitHu
 | Commands and gotchas of this project that cannot be looked up | `CLAUDE.md`, which Claude Code loads at the start of every session and which loads `SPEC.md`. At most 30 lines. |
 | What this repo is, how to build and check it, what is documented where, the rules and what enforces them | `README.md` |
 | The intended behaviour of a feature | Its tests |
-| The reason for a line | A comment next to it |
+| The reason for a line | Names, types, contracts, tests and the commit message. A comment next to the line only where a tool needs one or where none of these can carry the reason. |
 | The reason for a change, and what was rejected | Its commit message and the description of its pull request |
 | Open work: features, bugs, ideas | GitHub issues. The pull request that does the work closes its issue. |
 | What changed for users | Release notes, generated from the commit messages |
