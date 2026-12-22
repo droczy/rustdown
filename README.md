@@ -12,11 +12,31 @@ Deliberately little: what can be looked up in the code, in `git log` or on GitHu
 | Commands and gotchas of this project that cannot be looked up | `CLAUDE.md`, which Claude Code loads at the start of every session and which loads `SPEC.md`. At most 30 lines. |
 | What this repo is, how to build and check it, what is documented where, the rules and what enforces them | `README.md` |
 | The intended behaviour of a feature | Its tests |
-| The reason for a line | A comment next to it |
+| The reason for a line | Names, types, contracts, tests and the commit message. A comment next to the line only where a tool needs one or where none of these can carry the reason. |
 | The reason for a change, and what was rejected | Its commit message and the description of its pull request |
-| Open work: features, bugs, ideas | GitHub issues. The pull request that does the work closes its issue. |
+| Open work: features, bugs, ideas | GitHub issues. An issue for a feature records only what is to be done, including what is still to be decided. It plans no implementation: how something is built is settled in the pull request that builds it. The pull request that does the work closes its issue. |
 | What changed for users | Release notes, generated from the commit messages |
 | Architecture, current state, roadmap, plans | Nowhere; looked up in the code, `git log` and `gh` |
+
+## Workflow
+
+Claude opens every pull request and merges none; the owner reviews and merges.
+
+Tests come before the code. A feature takes these steps:
+
+1. In the issue, the owner describes what they want. Claude adds acceptance criteria as concrete examples, and the owner confirms them.
+2. Claude opens a draft pull request that holds only tests, in commits of type `test`. They fail, because the code does not exist yet.
+3. The owner reads the tests and approves or corrects them.
+4. Only then Claude writes the code into the same pull request, without touching the approved tests. A test for a detail of the implementation arrives the same way: a `test` commit first, then the code.
+5. When every check passes, the owner merges.
+
+A bug takes one pull request: first the test that shows it, then the fix, with no approval in between, because the bug report already says what should hold. A refactoring changes no behaviour and therefore no test.
+
+The ruleset described under Checks enforces two parts of this: a change reaches `main` only through a pull request, and the pull request merges only after `check` has passed. No check enforces the rest:
+
+- Who opens a pull request and who merges it: Claude works with the owner's GitHub access, so GitHub cannot tell the two apart.
+- The order of test and code: the checks for it are not built yet.
+- The wait for the approval in step 3: no check can enforce it, so Claude waits.
 
 ## Checks
 
