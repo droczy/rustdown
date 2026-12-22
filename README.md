@@ -14,7 +14,7 @@ Deliberately little: what can be looked up in the code, in `git log` or on GitHu
 | The intended behaviour of a feature | Its tests |
 | The reason for a line | Names, types, contracts, tests and the commit message. A comment next to the line only where a tool needs one or where none of these can carry the reason. |
 | The reason for a change, and what was rejected | Its commit message and the description of its pull request |
-| Open work: features, bugs, ideas | GitHub issues. The pull request that does the work closes its issue. |
+| Open work: features, bugs, ideas | GitHub issues. An issue for a feature records only what is to be done, including what is still to be decided. It plans no implementation: how something is built is settled in the pull request that builds it. The pull request that does the work closes its issue. |
 | What changed for users | Release notes, generated from the commit messages |
 | Architecture, current state, roadmap, plans | Nowhere; looked up in the code, `git log` and `gh` |
 
