@@ -1,0 +1,6 @@
+[package]
+name = "rustdown-core"
+edition = "2024"
+
+[lints]
+workspace = true
