@@ -50,13 +50,15 @@ The ruleset described under Checks enforces two parts of this: a change reaches 
 
 The smoke test drives the app on the screen: it brings the app to the front, clicks and types. So it needs Xcode and an unlocked session, and macOS can ask for a password before it lets a test do that (`automationmodetool` shows the setting).
 
+`./check.sh --fast` leaves the smoke test out and says so in its last line. It exists for the `pre-commit` hook and refuses to run on GitHub.
+
 Two git hooks run in a clone once it has activated them:
 
 ```sh
 git config --local core.hooksPath hooks
 ```
 
-- `pre-commit` scans the staged changes for secrets and runs `./check.sh`, which looks at the working tree and not only at the staged changes.
+- `pre-commit` scans the staged changes for secrets and runs `./check.sh --fast`, which looks at the working tree and not only at the staged changes. A commit then takes seconds and leaves the screen alone; a change that breaks the smoke test is stopped by `./check.sh` and on GitHub, not by the hook.
 - `commit-msg` rejects a message whose header is not a Conventional Commits header: `type(scope): description`, lower case, at most 72 characters.
 
 On GitHub, the workflow `check` runs for every pull request and for every push to `main`, once on Linux and once on macOS. Each run installs `shellcheck`, `shfmt`, `gitleaks` and the Rust toolchain at pinned versions, verifies their checksums and runs `./check.sh`. The run on macOS selects Xcode 27.3 before that, one of the versions that the runner holds. For a pull request it also checks the title and the header of every commit as the `commit-msg` hook does. The job `check` passes only if both runs passed. In a clone, the checks use the tools as they are installed there, so the versions of the first three and of Xcode can differ from the pinned ones; the version of `rustc` cannot, because `./check.sh` compares it with `rust-toolchain.toml`.

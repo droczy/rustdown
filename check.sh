@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [ $# -ne 0 ]; then
-  printf 'usage: ./check.sh\n' >&2
+fast=no
+if [ $# -eq 1 ] && [ "$1" = --fast ]; then
+  fast=yes
+elif [ $# -ne 0 ]; then
+  printf 'usage: ./check.sh [--fast]\n' >&2
   exit 2
 fi
+if [ "$fast" = yes ] && [ -n "${GITHUB_ACTIONS:-}" ]; then
+  printf 'error: --fast leaves checks out, and on GitHub every check runs\n' >&2
+  exit 2
+fi
+left_out=""
 
 cd "$(dirname "$0")"
 
@@ -83,23 +91,31 @@ if [ "$(uname -s)" = Darwin ]; then
     exit 1
   fi
 
-  say "check: smoke test"
-  if ! xcodebuild test-without-building "${app[@]}" \
-    -test-timeouts-enabled YES \
-    -default-test-execution-time-allowance 60 \
-    -maximum-test-execution-time-allowance 60 >"$log" 2>&1; then
-    cat "$log" >&2
-    printf 'error: the smoke test failed\n' >&2
-    exit 1
-  fi
-  if ! grep "^Test Case .* passed" "$log"; then
-    cat "$log" >&2
-    printf 'error: the smoke test ran no test\n' >&2
-    exit 1
+  if [ "$fast" = yes ]; then
+    left_out="the smoke test"
+  else
+    say "check: smoke test"
+    if ! xcodebuild test-without-building "${app[@]}" \
+      -test-timeouts-enabled YES \
+      -default-test-execution-time-allowance 60 \
+      -maximum-test-execution-time-allowance 60 >"$log" 2>&1; then
+      cat "$log" >&2
+      printf 'error: the smoke test failed\n' >&2
+      exit 1
+    fi
+    if ! grep "^Test Case .* passed" "$log"; then
+      cat "$log" >&2
+      printf 'error: the smoke test ran no test\n' >&2
+      exit 1
+    fi
   fi
 fi
 
 say "check: gitleaks"
 gitleaks dir --no-banner --redact --verbose --log-level warn .
 
-say "all checks passed"
+if [ -n "$left_out" ]; then
+  say "the fast checks passed; left out: $left_out"
+else
+  say "all checks passed"
+fi
