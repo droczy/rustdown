@@ -92,6 +92,11 @@ if [ "$(uname -s)" = Darwin ]; then
     printf 'error: the smoke test failed\n' >&2
     exit 1
   fi
+  if ! grep "^Test Case .* passed" "$log"; then
+    cat "$log" >&2
+    printf 'error: the smoke test ran no test\n' >&2
+    exit 1
+  fi
 fi
 
 say "check: gitleaks"
