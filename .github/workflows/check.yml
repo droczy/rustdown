@@ -10,8 +10,13 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    runs-on: ubuntu-24.04
+  run:
+    name: check on ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, xcode-27]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,7 +28,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           ci/install-tools.sh "$RUNNER_TEMP/tools"
-          echo "$RUNNER_TEMP/tools" >>"$GITHUB_PATH"
+          echo "$RUNNER_TEMP/tools/bin" >>"$GITHUB_PATH"
+          echo "CARGO_HOME=$RUNNER_TEMP/cargo" >>"$GITHUB_ENV"
       - name: Run every check
         run: ./check.sh
       - name: Check the title and the commit headers of the pull request
@@ -33,3 +39,13 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
           TITLE: ${{ github.event.pull_request.title }}
         run: ci/commit-headers.sh "$BASE" "$HEAD" "$TITLE"
+  check:
+    needs: run
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless both runs passed
+        env:
+          RESULT: ${{ needs.run.result }}
+        run: test "$RESULT" = success

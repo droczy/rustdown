@@ -37,6 +37,23 @@ enforce_line_budget() {
 enforce_line_budget SPEC.md 60
 enforce_line_budget CLAUDE.md 30
 
+say "check: rust toolchain"
+pinned="$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)"
+installed="$(rustc --version | cut -d ' ' -f 2)"
+if [ "$installed" != "$pinned" ]; then
+  printf 'error: rustc is %s, but rust-toolchain.toml pins %s\n' "$installed" "$pinned" >&2
+  exit 1
+fi
+
+say "check: cargo fmt"
+cargo fmt --all --check
+
+say "check: cargo clippy"
+cargo clippy --workspace --all-targets --locked -- --deny warnings
+
+say "check: cargo test"
+cargo test --workspace --locked
+
 say "check: gitleaks"
 gitleaks dir --no-banner --redact --verbose --log-level warn .
 
