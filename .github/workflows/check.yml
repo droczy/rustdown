@@ -30,6 +30,9 @@ jobs:
           ci/install-tools.sh "$RUNNER_TEMP/tools"
           echo "$RUNNER_TEMP/tools/bin" >>"$GITHUB_PATH"
           echo "CARGO_HOME=$RUNNER_TEMP/cargo" >>"$GITHUB_ENV"
+      - name: Select the pinned Xcode
+        if: runner.os == 'macOS'
+        run: echo "DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer" >>"$GITHUB_ENV"
       - name: Run every check
         run: ./check.sh
       - name: Check the title and the commit headers of the pull request
