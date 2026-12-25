@@ -54,6 +54,46 @@ cargo clippy --workspace --all-targets --locked -- --deny warnings
 say "check: cargo test"
 cargo test --workspace --locked
 
+if [ "$(uname -s)" = Darwin ]; then
+  app=(-project app/rustdown.xcodeproj -scheme rustdown -destination 'platform=macOS,arch=arm64')
+  log="$(mktemp)"
+  trap 'rm -f "$log"' EXIT
+
+  say "check: xcode"
+  xcodebuild -version
+
+  say "check: swift format"
+  swift format lint --strict --recursive app
+
+  say "check: xcodebuild build-for-testing"
+  if ! xcodebuild build-for-testing -quiet "${app[@]}" >"$log" 2>&1 || grep -q 'warning: ' "$log"; then
+    cat "$log" >&2
+    printf 'error: the build of the app failed or gave a warning\n' >&2
+    exit 1
+  fi
+
+  say "check: architecture and oldest macos of the app"
+  products="$(xcodebuild -showBuildSettings "${app[@]}" 2>/dev/null | sed -n 's/^ *BUILT_PRODUCTS_DIR = //p')"
+  binary="$products/rustdown.app/Contents/MacOS/rustdown"
+  archs="$(lipo -archs "$binary")"
+  minos="$(vtool -show-build "$binary" | sed -n 's/^ *minos //p' | xargs)"
+  if [ "$archs" != arm64 ] || [ "$minos" != 27.0 ]; then
+    printf 'error: the app is built for %s and macOS %s, but it has to be arm64 and 27.0\n' \
+      "$archs" "$minos" >&2
+    exit 1
+  fi
+
+  say "check: smoke test"
+  if ! xcodebuild test-without-building "${app[@]}" \
+    -test-timeouts-enabled YES \
+    -default-test-execution-time-allowance 60 \
+    -maximum-test-execution-time-allowance 60 >"$log" 2>&1; then
+    cat "$log" >&2
+    printf 'error: the smoke test failed\n' >&2
+    exit 1
+  fi
+fi
+
 say "check: gitleaks"
 gitleaks dir --no-banner --redact --verbose --log-level warn .
 
