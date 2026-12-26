@@ -63,6 +63,8 @@ git config --local core.hooksPath hooks
 
 On GitHub, the workflow `check` runs for every pull request and for every push to `main`, once on Linux and once on macOS. Each run installs `shellcheck`, `shfmt`, `gitleaks` and the Rust toolchain at pinned versions, verifies their checksums and runs `./check.sh`. The run on macOS selects Xcode 27.3 before that, one of the versions that the runner holds. For a pull request it also checks the title and the header of every commit as the `commit-msg` hook does. The job `check` passes only if both runs passed. In a clone, the checks use the tools as they are installed there, so the versions of the first three and of Xcode can differ from the pinned ones; the version of `rustc` cannot, because `./check.sh` compares it with `rust-toolchain.toml`.
 
+GitHub does not always have a runner for a job, least of all for macOS. It cancels a job that got none after 15 minutes, before any step ran, and `check` fails although that job checked nothing. So the workflow `rerun` runs after every run of `check` that failed and calls `ci/jobs-without-runner.sh`: when every job that did not pass got no runner, it starts those jobs again, for the first three attempts of a run. A job that ran and did not pass is never started again, and neither is a run that somebody cancelled.
+
 A ruleset protects `main`: a change arrives only through a pull request, the pull request merges only after `check` has passed on a branch that is up to date with `main`, and the branch can be neither force-pushed nor deleted.
 
 Every other rule in the table above is one that no check enforces.
