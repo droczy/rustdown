@@ -65,6 +65,14 @@ if ! report="$(cargo deny --color never --locked check --deny warnings bans lice
 fi
 say "$report"
 
+say "check: cargo deny rejects a crate that is not on the list"
+if report="$(cargo deny --color never --locked --manifest-path ci/unlisted-crate/Cargo.toml --config deny.toml check bans 2>&1)" ||
+  ! grep -q "^error\[not-allowed\]: crate 'unlisted-crate " <<<"$report"; then
+  printf '%s\n' "$report" >&2
+  printf 'error: cargo deny did not reject a crate that the list in deny.toml does not name\n' >&2
+  exit 1
+fi
+
 say "check: cargo clippy"
 cargo clippy --workspace --all-targets --locked -- --deny warnings
 
