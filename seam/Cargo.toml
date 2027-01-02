@@ -1,0 +1,10 @@
+[package]
+name = "rustdown-seam"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+uniffi = { version = "0.33.0", default-features = false, features = ["macro-scaffolding"] }
+
+[lints]
+workspace = true
