@@ -73,6 +73,12 @@ if report="$(cargo deny --color never --locked --manifest-path ci/unlisted-crate
   exit 1
 fi
 
+say "check: swift packages"
+if grep -n 'SwiftPackage' app/rustdown.xcodeproj/project.pbxproj; then
+  printf 'error: the app depends on a Swift package, and no rule covers such a dependency yet\n' >&2
+  exit 1
+fi
+
 say "check: cargo clippy"
 cargo clippy --workspace --all-targets --locked -- --deny warnings
 
