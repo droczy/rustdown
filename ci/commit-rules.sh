@@ -121,7 +121,7 @@ judge_trees() {
   fi
   git show "$before:tests.txt" >"$work/before" 2>/dev/null || rm -f "$work/before"
   git show "$after:tests.txt" >"$work/after" 2>/dev/null || rm -f "$work/after"
-  git diff --name-only --no-renames "$before" "$after" >"$work/paths"
+  git diff --name-only --no-renames "$before" "$after" | sed 's/^"\(.*\)"$/\1/' >"$work/paths"
   judge "$commit" "$header" "$work/before" "$work/after" "$work/paths"
 }
 

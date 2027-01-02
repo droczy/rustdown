@@ -273,6 +273,14 @@ write README.md 'words\n'
 commit 'docs: say a thing'
 range "a breach in a commit that is not the last" fails "$breach: a \`feat\` commit makes at least one test pass"
 
+repo_with 'cargo old fails\n'
+write $'app/smoke/\316\273.swift' 'a test that asks for less\n'
+write $'core/src/\316\273/tests.rs' 'a test that asks for less\n'
+write tests.txt 'cargo old\n'
+commit 'feat: do it'
+range "a file in app/smoke is a test, also when git quotes its path" fails 'and this one changes app/smoke/\316\273.swift'
+range "a file called tests.rs is a test, also when git quotes its path" fails 'and this one changes core/src/\316\273/tests.rs'
+
 repo_with 'cargo old\n'
 git -C "$work/repo" checkout -q -b work
 write core/src/lib.rs 'the same code in another form\n'
