@@ -19,9 +19,6 @@ judge() {
       *) break ;;
     esac
   done
-  case "$header" in
-    Merge*) return 0 ;;
-  esac
   if [ ! -f "$before" ]; then
     return 0
   fi
@@ -131,7 +128,7 @@ judge_trees() {
 if [ $# -eq 5 ] && [ "$1" = --files ]; then
   judge "this commit" "$2" "$3" "$4" "$5"
 elif [ $# -eq 2 ] && [ "$1" = --staged ]; then
-  if git rev-parse --verify --quiet HEAD >/dev/null; then
+  if git rev-parse --verify --quiet HEAD >/dev/null && ! git rev-parse --verify --quiet MERGE_HEAD >/dev/null; then
     judge_trees "this commit" "$(head -n 1 "$2")" HEAD "$(git write-tree)"
   fi
 elif [ $# -eq 2 ]; then

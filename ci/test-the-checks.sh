@@ -218,7 +218,7 @@ rule "a squash commit is judged like the commit that it joins" passes "" 'squash
 rule "a fixup commit for a feat commit changes a test" fails "only a \`test\` commit changes a test" 'squash! fixup! feat(core): do it' \
   'cargo old fails\n' 'cargo old\n' \
   'core/tests/old.rs\ntests.txt\n'
-rule "a merge is not judged" passes "" "Merge branch 'main' into work" \
+rule "a commit that only calls itself a merge is judged" fails "only a \`test\` commit changes a test, and this one changes core/tests/new.rs" "Merge branch 'main' into work" \
   'cargo old\n' 'cargo new\ncargo old\n' \
   'core/tests/new.rs\ntests.txt\n'
 
@@ -282,7 +282,9 @@ write core/tests/new.rs 'a test\n'
 commit 'chore: a commit that breaks a rule on main'
 git -C "$work/repo" tag -f base >/dev/null
 git -C "$work/repo" checkout -q work
-git -C "$work/repo" merge -q --no-ff -m 'chore: bring main in' main
+git -C "$work/repo" merge -q --no-ff --no-commit main 2>/dev/null
+staged "the hook does not judge a merge, whatever its header says" passes "" 'chore: bring main in'
+commit 'chore: bring main in'
 range "a merge that brings in what main holds is not judged" passes ""
 
 repo_with 'cargo old fails\n'
