@@ -16,9 +16,16 @@ left_out=""
 
 cd "$(dirname "$0")"
 
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
 say() { printf '%s\n' "$*"; }
 
-scripts=(check.sh hooks/commit-msg hooks/pre-commit ci/install-tools.sh ci/commit-headers.sh ci/jobs-without-runner.sh)
+scripts=(
+  check.sh hooks/commit-msg hooks/pre-commit
+  ci/commit-header.sh ci/commit-headers.sh ci/commit-rules.sh ci/every-commit.sh ci/install-tools.sh
+  ci/jobs-without-runner.sh ci/no-expected-failure.sh ci/test-results.sh ci/test-the-checks.sh
+)
 
 say "check: bash syntax"
 for script in "${scripts[@]}"; do
@@ -44,6 +51,23 @@ enforce_line_budget() {
 }
 enforce_line_budget SPEC.md 60
 enforce_line_budget CLAUDE.md 30
+
+say "check: the scripts that judge tests and commits"
+if [ "$fast" = yes ] && changed="$(git status --porcelain -- ci hooks 2>/dev/null)" && [ -z "$changed" ]; then
+  left_out="the cases for the scripts in ci and hooks, which did not change"
+else
+  ci/test-the-checks.sh
+fi
+
+say "check: tests.txt"
+if grep -n -v -E '^(cargo|xcodebuild) [^ ]+( fails)?$' tests.txt; then
+  printf 'error: a line of tests.txt has to read "<cargo|xcodebuild> <name>" or "<cargo|xcodebuild> <name> fails"\n' >&2
+  exit 1
+fi
+if ! LC_ALL=C sort -c tests.txt || [ -n "$(cut -d ' ' -f 1,2 tests.txt | uniq -d)" ]; then
+  printf 'error: tests.txt has to be sorted, and it names a test once\n' >&2
+  exit 1
+fi
 
 say "check: rust toolchain"
 pinned="$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)"
@@ -80,15 +104,26 @@ if grep -n 'SwiftPackage' app/rustdown.xcodeproj/project.pbxproj; then
 fi
 
 say "check: cargo clippy"
-cargo clippy --workspace --all-targets --locked -- --deny warnings
+if grep -q ' fails$' tests.txt; then
+  lints=(--allow unused_variables)
+else
+  lints=(--deny clippy::todo --deny clippy::unimplemented)
+fi
+cargo clippy --workspace --all-targets --locked -- --deny warnings "${lints[@]}"
 
 say "check: cargo test"
-cargo test --workspace --locked
+cargo test --workspace --locked --no-run
+status=0
+cargo test --workspace --locked --no-fail-fast >"$work/cargo" 2>"$work/cargo-messages" || status=$?
+if ! ci/test-results.sh cargo "$work/cargo" "$status"; then
+  cat "$work/cargo-messages" "$work/cargo" >&2
+  printf 'error: the tests that cargo runs did not end as tests.txt expects\n' >&2
+  exit 1
+fi
 
 if [ "$(uname -s)" = Darwin ]; then
   app=(-project app/rustdown.xcodeproj -scheme rustdown -destination 'platform=macOS,arch=arm64')
-  log="$(mktemp)"
-  trap 'rm -f "$log"' EXIT
+  log="$work/xcodebuild"
 
   say "check: xcode"
   xcodebuild -version
@@ -115,20 +150,17 @@ if [ "$(uname -s)" = Darwin ]; then
   fi
 
   if [ "$fast" = yes ]; then
-    left_out="the smoke test"
+    left_out="${left_out:+$left_out; }the smoke test"
   else
     say "check: smoke test"
-    if ! xcodebuild test-without-building "${app[@]}" \
+    status=0
+    xcodebuild test-without-building "${app[@]}" \
       -test-timeouts-enabled YES \
       -default-test-execution-time-allowance 60 \
-      -maximum-test-execution-time-allowance 60 >"$log" 2>&1; then
+      -maximum-test-execution-time-allowance 60 >"$log" 2>&1 || status=$?
+    if ! ci/test-results.sh xcodebuild "$log" "$status"; then
       cat "$log" >&2
-      printf 'error: the smoke test failed\n' >&2
-      exit 1
-    fi
-    if ! grep "^Test Case .* passed" "$log"; then
-      cat "$log" >&2
-      printf 'error: the smoke test ran no test\n' >&2
+      printf 'error: the tests that xcodebuild runs did not end as tests.txt expects\n' >&2
       exit 1
     fi
   fi
@@ -137,6 +169,9 @@ fi
 say "check: gitleaks"
 gitleaks dir --no-banner --redact --verbose --log-level warn .
 
+if grep -q ' fails$' tests.txt; then
+  say "tests that are expected to fail: $(grep -c ' fails$' tests.txt)"
+fi
 if [ -n "$left_out" ]; then
   say "the fast checks passed; left out: $left_out"
 else

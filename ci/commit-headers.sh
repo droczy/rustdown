@@ -22,9 +22,9 @@ message="$(mktemp)"
 trap 'rm -f "$message"' EXIT
 
 printf '%s\n' "$title" >"$message"
-hooks/commit-msg "$message"
+ci/commit-header.sh "$message"
 
 for commit in $commits; do
   git log -1 --format=%B "$commit" >"$message"
-  hooks/commit-msg "$message"
+  ci/commit-header.sh "$message"
 done
