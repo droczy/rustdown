@@ -56,6 +56,15 @@ fi
 say "check: cargo fmt"
 cargo fmt --all --check
 
+say "check: cargo deny"
+if ! report="$(cargo deny --color never --locked check --deny warnings bans licenses sources 2>&1)" ||
+  grep -q '^warning' <<<"$report"; then
+  printf '%s\n' "$report" >&2
+  printf 'error: cargo deny failed or gave a warning\n' >&2
+  exit 1
+fi
+say "$report"
+
 say "check: cargo clippy"
 cargo clippy --workspace --all-targets --locked -- --deny warnings
 
