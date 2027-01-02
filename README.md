@@ -45,8 +45,11 @@ The ruleset described under Checks enforces two parts of this: a change reaches 
 - the shell scripts: syntax, `shellcheck` and `shfmt`
 - the line budgets of `SPEC.md` and `CLAUDE.md`
 - the Rust code: `rustc` is the version that `rust-toolchain.toml` pins, `cargo fmt` finds nothing to change, the compiler and `clippy` give no warning, and the tests pass
+- the dependencies: `cargo-deny` finds every crate that rustdown is built or tested with on the list in `deny.toml`, in one version, from crates.io and under a licence that `deny.toml` allows; and the Xcode project names no Swift package
 - on macOS, the app: `swift format` finds nothing, the app and its UI tests build without a warning, the built app is for arm64 only and for macOS 27.0 and later, and the smoke test passes, which starts the app and quits it
 - a scan of the working tree for secrets with `gitleaks`
+
+The list in `deny.toml` names rustdown's own crates too. A crate that it does not name fails the check, also one that arrives as the dependency of another crate or with an update, so no crate arrives unseen. That a dependency arrives in a pull request of its own, as `SPEC.md` asks, is a rule that no check enforces.
 
 The smoke test drives the app on the screen: it brings the app to the front, clicks and types. So it needs Xcode and an unlocked session, and macOS can ask for a password before it lets a test do that (`automationmodetool` shows the setting).
 
@@ -61,7 +64,7 @@ git config --local core.hooksPath hooks
 - `pre-commit` scans the staged changes for secrets and runs `./check.sh --fast`, which looks at the working tree and not only at the staged changes. A commit then takes seconds and leaves the screen alone; a change that breaks the smoke test is stopped by `./check.sh` and on GitHub, not by the hook.
 - `commit-msg` rejects a message whose header is not a Conventional Commits header: `type(scope): description`, lower case, at most 72 characters.
 
-On GitHub, the workflow `check` runs for every pull request and for every push to `main`, once on Linux and once on macOS. Each run installs `shellcheck`, `shfmt`, `gitleaks` and the Rust toolchain at pinned versions, verifies their checksums and runs `./check.sh`. The run on macOS selects Xcode 27.3 before that, one of the versions that the runner holds. For a pull request it also checks the title and the header of every commit as the `commit-msg` hook does. The job `check` passes only if both runs passed. In a clone, the checks use the tools as they are installed there, so the versions of the first three and of Xcode can differ from the pinned ones; the version of `rustc` cannot, because `./check.sh` compares it with `rust-toolchain.toml`.
+On GitHub, the workflow `check` runs for every pull request and for every push to `main`, once on Linux and once on macOS. Each run installs `shellcheck`, `shfmt`, `gitleaks`, `cargo-deny` and the Rust toolchain at pinned versions, verifies their checksums and runs `./check.sh`. The run on macOS selects Xcode 27.3 before that, one of the versions that the runner holds. For a pull request it also checks the title and the header of every commit as the `commit-msg` hook does. The job `check` passes only if both runs passed. In a clone, the checks use the tools as they are installed there, so the versions of the first four and of Xcode can differ from the pinned ones; the version of `rustc` cannot, because `./check.sh` compares it with `rust-toolchain.toml`.
 
 A ruleset protects `main`: a change arrives only through a pull request, the pull request merges only after `check` has passed on a branch that is up to date with `main`, and the branch can be neither force-pushed nor deleted.
 

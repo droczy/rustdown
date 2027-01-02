@@ -56,6 +56,29 @@ fi
 say "check: cargo fmt"
 cargo fmt --all --check
 
+say "check: cargo deny"
+if ! report="$(cargo deny --color never --locked check --deny warnings bans licenses sources 2>&1)" ||
+  grep -q '^warning' <<<"$report"; then
+  printf '%s\n' "$report" >&2
+  printf 'error: cargo deny failed or gave a warning\n' >&2
+  exit 1
+fi
+say "$report"
+
+say "check: cargo deny rejects a crate that is not on the list"
+if report="$(cargo deny --color never --locked --manifest-path ci/unlisted-crate/Cargo.toml --config deny.toml check bans 2>&1)" ||
+  ! grep -q "^error\[not-allowed\]: crate 'unlisted-crate " <<<"$report"; then
+  printf '%s\n' "$report" >&2
+  printf 'error: cargo deny did not reject a crate that the list in deny.toml does not name\n' >&2
+  exit 1
+fi
+
+say "check: swift packages"
+if grep -n 'SwiftPackage' app/rustdown.xcodeproj/project.pbxproj; then
+  printf 'error: the app depends on a Swift package, and no rule covers such a dependency yet\n' >&2
+  exit 1
+fi
+
 say "check: cargo clippy"
 cargo clippy --workspace --all-targets --locked -- --deny warnings
 

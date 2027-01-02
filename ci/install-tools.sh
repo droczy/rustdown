@@ -19,6 +19,8 @@ case "$(uname -s) $(uname -m)" in
     shfmt_sha256=f2492d84c0608cccadabf7b1f94f0b669352f17c5d19ecac5f1418b6835f5e41
     gitleaks_asset=gitleaks_8.30.1_linux_x64.tar.gz
     gitleaks_sha256=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    cargo_deny_asset=cargo-deny-0.22.3-x86_64-unknown-linux-musl.tar.gz
+    cargo_deny_sha256=f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
     rust_host=x86_64-unknown-linux-gnu
     rust_sha256=1ca5a637c974ee38f38baf6d2bc697d87dc9c221579982d00b44a179f67a8858
     ;;
@@ -29,6 +31,8 @@ case "$(uname -s) $(uname -m)" in
     shfmt_sha256=f47c095e05b61181986ae2043ff5025b6b7232ac194a75f519ab3f8e364653a9
     gitleaks_asset=gitleaks_8.30.1_darwin_arm64.tar.gz
     gitleaks_sha256=b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5
+    cargo_deny_asset=cargo-deny-0.22.3-aarch64-apple-darwin.tar.gz
+    cargo_deny_sha256=be9bf38764d7b87998a27cd1897e507161bd6ac18fca12609cb292b6853ba4c9
     rust_host=aarch64-apple-darwin
     rust_sha256=c0fdffa51b000e7f7a4bb80d3d230a83cf2da4d7161793093d379fe8c1ec2a9e
     ;;
@@ -62,6 +66,10 @@ install -m 0755 "$downloads/$shfmt_asset" "$target/bin/shfmt"
 from_github gitleaks/gitleaks v8.30.1 "$gitleaks_asset" "$gitleaks_sha256"
 tar -xzf "$downloads/$gitleaks_asset" -C "$downloads" gitleaks
 install -m 0755 "$downloads/gitleaks" "$target/bin/gitleaks"
+
+from_github EmbarkStudios/cargo-deny 0.22.3 "$cargo_deny_asset" "$cargo_deny_sha256"
+tar -xzf "$downloads/$cargo_deny_asset" -C "$downloads"
+install -m 0755 "$downloads/${cargo_deny_asset%.tar.gz}/cargo-deny" "$target/bin/cargo-deny"
 
 rust="rust-1.101.0-$rust_host"
 curl --fail --silent --show-error --location \

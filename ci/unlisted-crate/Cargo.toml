@@ -1,0 +1,5 @@
+[package]
+name = "unlisted-crate"
+edition = "2024"
+
+[workspace]
