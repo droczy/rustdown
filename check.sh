@@ -24,7 +24,7 @@ say() { printf '%s\n' "$*"; }
 scripts=(
   check.sh hooks/commit-msg hooks/pre-commit
   ci/commit-header.sh ci/commit-headers.sh ci/commit-rules.sh ci/every-commit.sh ci/install-tools.sh
-  ci/jobs-without-runner.sh ci/test-results.sh ci/test-the-checks.sh
+  ci/jobs-without-runner.sh ci/no-expected-failure.sh ci/test-results.sh ci/test-the-checks.sh
 )
 
 say "check: bash syntax"
