@@ -1,0 +1,2 @@
+xcodebuild smoke.SmokeTests.testTheAppStartsAndQuitsFromItsMenu
+xcodebuild smoke.SmokeTests.testTheAppStartsAndQuitsOnCommandQ
