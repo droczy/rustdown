@@ -9,6 +9,13 @@ wrong=0
 status=0
 mkdir "$work/results"
 
+while IFS= read -r name; do
+  unset "$name"
+done < <(git rev-parse --local-env-vars)
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+export GIT_AUTHOR_NAME=nobody GIT_AUTHOR_EMAIL=nobody@example.invalid
+export GIT_COMMITTER_NAME=nobody GIT_COMMITTER_EMAIL=nobody@example.invalid
+
 expect() {
   local shows="$1" outcome="$2" text="$3" wanted=0
   if [ "$outcome" = fails ]; then
@@ -108,6 +115,182 @@ results "a test of the app fails that is expected to fail" passes "xcodebuild: 1
 results "xcodebuild runs no test" fails "error: smoke.SmokeTests.testOne is in tests.txt, but it did not run" xcodebuild 0 \
   'xcodebuild smoke.SmokeTests.testOne\n' \
   'Executed 0 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds\n'
+
+rule() {
+  local shows="$1" outcome="$2" text="$3" header="$4" before="$5" after="$6" paths="$7"
+  rm -f "$work/before" "$work/after"
+  if [ "$before" != "no tests.txt" ]; then
+    printf '%b' "$before" >"$work/before"
+  fi
+  if [ "$after" != "no tests.txt" ]; then
+    printf '%b' "$after" >"$work/after"
+  fi
+  printf '%b' "$paths" >"$work/paths"
+  status=0
+  "$root/ci/commit-rules.sh" --files "$header" "$work/before" "$work/after" "$work/paths" >"$work/said" 2>&1 || status=$?
+  expect "$shows" "$outcome" "$text"
+}
+
+rule "a test commit adds a test that is expected to fail" passes "" 'test(core): add a test' \
+  'cargo old\n' 'cargo new fails\ncargo old\n' \
+  'core/tests/new.rs\ntests.txt\n'
+rule "a test commit adds a test that is expected to pass" fails 'tests.txt has to expect the new test "cargo new" to fail' 'test(core): add a test' \
+  'cargo old\n' 'cargo new\ncargo old\n' \
+  'core/tests/new.rs\ntests.txt\n'
+rule "a test commit changes Rust and Swift sources, for declarations" passes "" 'test(core): add a test' \
+  'cargo old\n' 'cargo new fails\ncargo old\n' \
+  'app/rustdown/main.swift\ncore/src/lib.rs\ncore/tests/new.rs\ntests.txt\n'
+rule "a test commit changes a script" fails "a \`test\` commit changes tests, tests.txt and declarations, and this one changes check.sh" 'test(core): add a test' \
+  'cargo old\n' 'cargo new fails\ncargo old\n' \
+  'check.sh\ncore/tests/new.rs\ntests.txt\n'
+rule "a test commit changes a manifest" fails "and this one changes core/Cargo.toml" 'test(core): add a test' \
+  'cargo old\n' 'cargo old\n' \
+  'core/Cargo.toml\n'
+rule "a test commit says that a test is no longer expected to fail" fails "only a \`feat\` or \`fix\` commit can say that \"cargo old\" is no longer expected to fail" 'test(core): say that a test passes' \
+  'cargo old fails\n' 'cargo old\n' \
+  'tests.txt\n'
+rule "a test commit removes a test that was expected to fail" passes "" 'test(core): remove a test' \
+  'cargo old fails\ncargo other\n' 'cargo other\n' \
+  'core/tests/old.rs\ntests.txt\n'
+rule "a test commit changes a test so that it is expected to fail" passes "" 'test(core): ask for more' \
+  'cargo old\n' 'cargo old fails\n' \
+  'core/tests/old.rs\ntests.txt\n'
+rule "a feat commit makes a test pass" passes "" 'feat(core): do it' \
+  'cargo old fails\n' 'cargo old\n' \
+  'core/src/lib.rs\ntests.txt\n'
+rule "a fix commit makes a test pass" passes "" 'fix: do it right' \
+  'cargo old fails\n' 'cargo old\n' \
+  'core/src/lib.rs\ntests.txt\n'
+rule "a feat commit makes no test pass" fails "a \`feat\` commit makes at least one test pass that tests.txt expected to fail" 'feat(core): do it' \
+  'cargo old fails\n' 'cargo old fails\n' \
+  'core/src/lib.rs\n'
+rule "a fix commit makes no test pass" fails "a \`fix\` commit makes at least one test pass that tests.txt expected to fail" 'fix(core): do it right' \
+  'cargo old\n' 'cargo old\n' \
+  'core/src/lib.rs\n'
+rule "a feat commit changes a test" fails "only a \`test\` commit changes a test, and this one changes core/tests/old.rs" 'feat(core): do it' \
+  'cargo old fails\n' 'cargo old\n' \
+  'core/src/lib.rs\ncore/tests/old.rs\ntests.txt\n'
+rule "a file called tests.rs is a test" fails "and this one changes core/src/buffer/tests.rs" 'feat(core): do it' \
+  'cargo old fails\n' 'cargo old\n' \
+  'core/src/buffer/tests.rs\ntests.txt\n'
+rule "a file whose name only ends in tests.rs is no test" passes "" 'feat(core): do it' \
+  'cargo old fails\n' 'cargo old\n' \
+  'core/src/contests.rs\ntests.txt\n'
+rule "the smoke tests are tests" fails "and this one changes app/smoke/SmokeTests.swift" 'feat(app): do it' \
+  'xcodebuild old fails\n' 'xcodebuild old\n' \
+  'app/smoke/SmokeTests.swift\ntests.txt\n'
+rule "a feat commit adds a test to tests.txt" fails "only a \`test\` commit adds a test to tests.txt or removes one, and this one does that with \"cargo new\"" 'feat(core): do it' \
+  'cargo old fails\n' 'cargo new\ncargo old\n' \
+  'core/src/lib.rs\ntests.txt\n'
+rule "a feat commit removes a test from tests.txt" fails "and this one does that with \"cargo other\"" 'feat(core): do it' \
+  'cargo old fails\ncargo other\n' 'cargo old\n' \
+  'core/src/lib.rs\ntests.txt\n'
+rule "a feat commit says that a test is expected to fail" fails "only a \`test\` commit can say that \"cargo two\" is expected to fail" 'feat(core): do it' \
+  'cargo one fails\ncargo two\n' 'cargo one\ncargo two fails\n' \
+  'core/src/lib.rs\ntests.txt\n'
+rule "a refactor commit changes code" passes "" 'refactor(core): move a thing' \
+  'cargo old\n' 'cargo old\n' \
+  'core/src/lib.rs\n'
+rule "a refactor commit changes tests.txt" fails "only a \`test\`, \`feat\` or \`fix\` commit changes tests.txt" 'refactor(core): move a thing' \
+  'cargo old fails\n' 'cargo old\n' \
+  'core/src/lib.rs\ntests.txt\n'
+rule "a build commit adds a line to tests.txt" fails "only a \`test\`, \`feat\` or \`fix\` commit changes tests.txt" 'build: add a thing' \
+  'cargo old\n' 'cargo old\ncargo other\n' \
+  'tests.txt\n'
+rule "a chore commit removes a line from tests.txt" fails "only a \`test\`, \`feat\` or \`fix\` commit changes tests.txt" 'chore: tidy up' \
+  'cargo old\ncargo other\n' 'cargo old\n' \
+  'tests.txt\n'
+rule "a docs commit changes a test" fails "only a \`test\` commit changes a test, and this one changes core/tests/old.rs" 'docs(core): say a thing' \
+  'cargo old\n' 'cargo old\n' \
+  'core/tests/old.rs\n'
+rule "a commit before there was a tests.txt is not judged" passes "" 'build(check): add tests.txt' \
+  'no tests.txt' 'cargo old\n' \
+  'core/tests/old.rs\ntests.txt\n'
+rule "a commit removes tests.txt" fails "this commit: tests.txt is gone" 'chore: drop a file' \
+  'cargo old\n' 'no tests.txt' \
+  'tests.txt\n'
+rule "a fixup commit is judged like the commit that it fixes" passes "" 'fixup! test(core): add a test' \
+  'cargo old\n' 'cargo new fails\ncargo old\n' \
+  'core/tests/new.rs\ntests.txt\n'
+rule "a squash commit is judged like the commit that it joins" passes "" 'squash! test(core): add a test' \
+  'cargo old\n' 'cargo new fails\ncargo old\n' \
+  'core/tests/new.rs\ntests.txt\n'
+rule "a fixup commit for a feat commit changes a test" fails "only a \`test\` commit changes a test" 'squash! fixup! feat(core): do it' \
+  'cargo old fails\n' 'cargo old\n' \
+  'core/tests/old.rs\ntests.txt\n'
+rule "a merge is not judged" passes "" "Merge branch 'main' into work" \
+  'cargo old\n' 'cargo new\ncargo old\n' \
+  'core/tests/new.rs\ntests.txt\n'
+
+write() {
+  mkdir -p "$(dirname "$work/repo/$1")"
+  printf '%b' "$2" >"$work/repo/$1"
+}
+commit() {
+  git -C "$work/repo" add -A
+  git -C "$work/repo" commit -q -m "$1"
+}
+repo_with() {
+  rm -rf "$work/repo"
+  git -c init.defaultBranch=main init -q "$work/repo"
+  write tests.txt "$1"
+  commit 'chore: start'
+  git -C "$work/repo" tag base
+}
+range() {
+  status=0
+  (cd "$work/repo" && "$root/ci/commit-rules.sh" base HEAD) >"$work/said" 2>&1 || status=$?
+  expect "$1" "$2" "$3"
+}
+staged() {
+  local shows="$1" outcome="$2" text="$3" header="$4"
+  git -C "$work/repo" add -A
+  printf '%s\n' "$header" >"$work/message"
+  status=0
+  (cd "$work/repo" && "$root/ci/commit-rules.sh" --staged "$work/message") >"$work/said" 2>&1 || status=$?
+  expect "$shows" "$outcome" "$text"
+}
+
+repo_with 'cargo old\n'
+write core/tests/new.rs 'a test\n'
+write tests.txt 'cargo new fails\ncargo old\n'
+commit 'test(core): add a test'
+write core/src/lib.rs 'half of the code\n'
+commit 'refactor(core): make room'
+write core/src/lib.rs 'code\n'
+write tests.txt 'cargo new\ncargo old\n'
+commit 'feat(core): do it'
+range "the commits of a pull request: a test, a refactoring, the code" passes ""
+write core/tests/new.rs 'a test that asks for less\n'
+commit 'feat(core): do more'
+range "every commit of a pull request is judged, and the breach names its commit" fails "$(git -C "$work/repo" log -1 --format=%h): only a \`test\` commit changes a test, and this one changes core/tests/new.rs"
+
+repo_with 'cargo old fails\n'
+write core/src/lib.rs 'code\n'
+commit 'feat(core): do it'
+breach="$(git -C "$work/repo" log -1 --format=%h)"
+write README.md 'words\n'
+commit 'docs: say a thing'
+range "a breach in a commit that is not the last" fails "$breach: a \`feat\` commit makes at least one test pass"
+
+repo_with 'cargo old\n'
+git -C "$work/repo" checkout -q -b work
+write core/src/lib.rs 'the same code in another form\n'
+commit 'refactor(core): move a thing'
+git -C "$work/repo" checkout -q main
+write core/tests/new.rs 'a test\n'
+commit 'chore: a commit that breaks a rule on main'
+git -C "$work/repo" tag -f base >/dev/null
+git -C "$work/repo" checkout -q work
+git -C "$work/repo" merge -q --no-ff -m 'chore: bring main in' main
+range "a merge that brings in what main holds is not judged" passes ""
+
+repo_with 'cargo old fails\n'
+write core/src/lib.rs 'code\n'
+staged "the hook judges what is staged: a feat commit that makes no test pass" fails "this commit: a \`feat\` commit makes at least one test pass" 'feat(core): do it'
+write tests.txt 'cargo old\n'
+staged "the hook judges what is staged: a feat commit that makes a test pass" passes "" 'feat(core): do it'
+staged "the hook judges what is staged: a docs commit that changes tests.txt" fails "only a \`test\`, \`feat\` or \`fix\` commit changes tests.txt" 'docs: say a thing'
 
 if [ "$wrong" -ne 0 ]; then
   printf 'error: %s of %s cases did not end as expected\n' "$wrong" "$cases" >&2

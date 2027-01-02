@@ -23,8 +23,8 @@ say() { printf '%s\n' "$*"; }
 
 scripts=(
   check.sh hooks/commit-msg hooks/pre-commit
-  ci/commit-header.sh ci/commit-headers.sh ci/install-tools.sh ci/jobs-without-runner.sh
-  ci/test-results.sh ci/test-the-checks.sh
+  ci/commit-header.sh ci/commit-headers.sh ci/commit-rules.sh ci/install-tools.sh
+  ci/jobs-without-runner.sh ci/test-results.sh ci/test-the-checks.sh
 )
 
 say "check: bash syntax"
@@ -52,7 +52,7 @@ enforce_line_budget() {
 enforce_line_budget SPEC.md 60
 enforce_line_budget CLAUDE.md 30
 
-say "check: the scripts that judge tests"
+say "check: the scripts that judge tests and commits"
 if [ "$fast" = yes ] && changed="$(git status --porcelain -- ci hooks 2>/dev/null)" && [ -z "$changed" ]; then
   left_out="the cases for the scripts in ci and hooks, which did not change"
 else

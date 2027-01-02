@@ -35,13 +35,15 @@ jobs:
         run: echo "DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer" >>"$GITHUB_ENV"
       - name: Run every check
         run: ./check.sh
-      - name: Check the title and the commit headers of the pull request
+      - name: Check the title and the commits of the pull request
         if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
           TITLE: ${{ github.event.pull_request.title }}
-        run: ci/commit-headers.sh "$BASE" "$HEAD" "$TITLE"
+        run: |
+          ci/commit-headers.sh "$BASE" "$HEAD" "$TITLE"
+          ci/commit-rules.sh "$BASE" "$HEAD"
   check:
     needs: run
     if: always()

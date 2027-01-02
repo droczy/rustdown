@@ -2,3 +2,4 @@
 set -euo pipefail
 
 ci/commit-header.sh "$1"
+ci/commit-rules.sh --staged "$1"
