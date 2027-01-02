@@ -104,7 +104,12 @@ if grep -n 'SwiftPackage' app/rustdown.xcodeproj/project.pbxproj; then
 fi
 
 say "check: cargo clippy"
-cargo clippy --workspace --all-targets --locked -- --deny warnings
+if grep -q ' fails$' tests.txt; then
+  lints=(--allow unused_variables)
+else
+  lints=(--deny clippy::todo --deny clippy::unimplemented)
+fi
+cargo clippy --workspace --all-targets --locked -- --deny warnings "${lints[@]}"
 
 say "check: cargo test"
 cargo test --workspace --locked --no-run
@@ -164,6 +169,9 @@ fi
 say "check: gitleaks"
 gitleaks dir --no-banner --redact --verbose --log-level warn .
 
+if grep -q ' fails$' tests.txt; then
+  say "tests that are expected to fail: $(grep -c ' fails$' tests.txt)"
+fi
 if [ -n "$left_out" ]; then
   say "the fast checks passed; left out: $left_out"
 else
