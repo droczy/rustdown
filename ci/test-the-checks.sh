@@ -292,6 +292,44 @@ write tests.txt 'cargo old\n'
 staged "the hook judges what is staged: a feat commit that makes a test pass" passes "" 'feat(core): do it'
 staged "the hook judges what is staged: a docs commit that changes tests.txt" fails "only a \`test\`, \`feat\` or \`fix\` commit changes tests.txt" 'docs: say a thing'
 
+every_commit() {
+  local shows="$1" outcome="$2" text="$3"
+  mkdir -p "$work/repo/ci"
+  cp "$root/ci/every-commit.sh" "$work/repo/ci/every-commit.sh"
+  : >"$work/checked"
+  status=0
+  CHECKED="$work/checked" "$work/repo/ci/every-commit.sh" base HEAD >"$work/said" 2>&1 || status=$?
+  {
+    printf 'checked:'
+    tr '\n' ' ' <"$work/checked"
+    printf '\nnow on %s\n' "$(git -C "$work/repo" symbolic-ref --short HEAD)"
+  } >>"$work/said"
+  expect "$shows" "$outcome" "$text"
+}
+
+repo_with 'cargo old\n'
+write check.sh "#!/bin/sh\ncat name >>\"\$CHECKED\"\ntest ! -f broken\n"
+chmod +x "$work/repo/check.sh"
+write name 'first\n'
+commit 'chore: first'
+write name 'second\n'
+commit 'chore: second'
+write name 'third\n'
+commit 'chore: third'
+every_commit "every commit but the last is checked, in its order, and the checkout returns" passes "$(printf 'checked:first second \nnow on main')"
+write name 'changed and not committed\n'
+every_commit "no commit is checked out while the working tree holds changes" fails "$(printf 'error: the working tree holds changes, and this script checks out other commits\nchecked:\nnow on main')"
+git -C "$work/repo" checkout -q name
+write broken 'yes\n'
+write name 'fourth\n'
+commit 'chore: fourth, and broken'
+rm "$work/repo/broken"
+write name 'fifth\n'
+commit 'chore: fifth'
+write name 'sixth\n'
+commit 'chore: sixth'
+every_commit "the first commit whose checks fail ends the run" fails "$(printf 'checked:first second third fourth \nnow on main')"
+
 if [ "$wrong" -ne 0 ]; then
   printf 'error: %s of %s cases did not end as expected\n' "$wrong" "$cases" >&2
   exit 1

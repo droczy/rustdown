@@ -33,6 +33,12 @@ jobs:
       - name: Select the pinned Xcode
         if: runner.os == 'macOS'
         run: echo "DEVELOPER_DIR=/Applications/Xcode_27.3.app/Contents/Developer" >>"$GITHUB_ENV"
+      - name: Run every check for each commit of the pull request but the last
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: ci/every-commit.sh "$BASE" "$HEAD"
       - name: Run every check
         run: ./check.sh
       - name: Check the title and the commits of the pull request
